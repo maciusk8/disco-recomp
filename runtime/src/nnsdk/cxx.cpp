@@ -431,7 +431,9 @@ void* _ZNSt3__15alignEmmRPvRm(size_t alignment, size_t size, void** ptr, size_t*
 }
 
 // operator new(size_t, const nothrow_t&): con el operator new del juego, para que su delete lo libere.
-void* _ZnwmRKSt9nothrow_t(size_t size, const void*) { return nnsdk::host().game_new(size); }
+// Con prefijo nngame_ (imports.cpp) para no interceptar llamadas internas de libnnsdk (p. ej. std::stable_partition ->
+// std::get_temporary_buffer en Executor::warm_up, que luego libera con el operator delete de bionic y aborta en Scudo).
+void* nngame__ZnwmRKSt9nothrow_t(size_t size, const void*) { return nnsdk::host().game_new(size); }
 
 // chrono: steady_clock en nanosegundos, system_clock en microsegundos (libc++).
 int64_t _ZNSt3__16chrono12steady_clock3nowEv() { return clock_ns(CLOCK_MONOTONIC); }
