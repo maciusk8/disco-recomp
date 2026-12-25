@@ -1,10 +1,12 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 
-# Disco Elysium – The Final Cut port for Retroid Pocket 5 & Flip 2
+# Disco Elysium – The Final Cut — Nintendo Switch to Android Port
 
-**Made for the Adreno 650.** A native Android port of the console version of **Disco Elysium – The Final Cut**, built exclusively for the
-**Retroid Pocket 5** and the **Retroid Pocket Flip 2** (Snapdragon 865), from **your own copy** of the game. The game's
-own ARM64 code runs directly on the device's CPU, while this project reimplements the parts of the console it talks to.
+**Fork of [`IamWilmar/disco-recomp`](https://github.com/IamWilmar/disco-recomp), updated for game version 1.0.13 and tested on the Retroid Pocket 5.**
+
+This is a fork of the native Android port of the Nintendo Switch version of **Disco Elysium – The Final Cut** for the **Retroid Pocket 5** and **Retroid Pocket Flip 2** (Snapdragon 865 / Adreno 650). The original upstream port was capped to game version **1.0.9**, which is virtually impossible to find anywhere anymore, so this fork updates the version check and ARM64 runtime patches to support **1.0.13** (while keeping compatibility with **1.0.9**). The game's own ARM64 code runs directly on the device's CPU, while this project reimplements the parts of the console it talks to.
+
+> **Heads up on startup (black screen):** When starting the game, it may look like it didn't launch because you'll see a **black screen** at first. Just wait **1–2 minutes** and everything loads and runs fine.
 
 > **Free, unofficial fan project.** Not affiliated with, endorsed or sponsored by the console maker or
 > ZA/UM. All trademarks belong to their owners. This repository contains **no game code and no game assets**. To use
@@ -45,9 +47,9 @@ with other GPUs (other Adreno generations, Mali, PowerVR…) are not supported.
 
 ## What you need
 
-- **The game files of version 1.0.9**, already extracted on your own console, as plain folders:
-  - **ExeFS** — the folder with `main`, `main.npdm`, `sdk`, … of the game *with update 1.0.9 applied*
-    (the app checks the build ID of `main`: `eaa1edbeaef508545ce51e3a39ad367d00000000`).
+- **The game files of version 1.0.13 (or 1.0.9)**, already extracted on your own console, as plain folders:
+  - **ExeFS** — the folder with `main`, `main.npdm`, `sdk`, … of the game *with update 1.0.13 (or 1.0.9) applied*
+    (the app checks the build ID of `main`: `7c463c12553bab2d98dd6d579d60af0700000000` for **1.0.13**, or `eaa1edbeaef508545ce51e3a39ad367d00000000` for **1.0.9**).
   - **RomFS** — the game's RomFS with the same update applied.
 
 - Enough free space for the game plus about 1 GB for the shader cache and saves (internal storage or SD card).
@@ -59,7 +61,7 @@ about the app itself are always welcome in the issues; just please don't share o
 
 ## Install and first run
 
-1. Download `discoport-vX.Y.Z.apk` from the [latest release](https://github.com/IamWilmar/disco-recomp/releases/latest) (or build
+1. Download `discoport-vX.Y.Z.apk` from the [latest release](https://github.com/maciusk8/disco-recomp/releases/latest) (or build
    it yourself, below) and install it on the device.
 2. Copy your extracted game folders to the device, anywhere you like (for example one folder `DiscoElysium` with the ExeFS
    and RomFS folders inside).
@@ -67,6 +69,7 @@ about the app itself are always welcome in the issues; just please don't share o
    **Use this folder**. The app checks that the files are this game, the right version and not encrypted.
 4. Press **Start game**. From then on the app starts the game directly; to choose another folder, switch on
    *Change folder* in the settings panel (see below) or open the app twice in a row (within ten seconds).
+   **Note:** On launch the screen may stay **black for 1–2 minutes** before the game appears — give it a moment, everything will load normally.
 
 Saves, the shader cache and `log.txt` are written into that same folder. The first time you visit each place the game
 may stutter while its shaders are translated and compiled; they are cached for the next time.
@@ -157,13 +160,14 @@ components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY
 Port nativo para Android de la versión de consola de **Disco Elysium – The Final Cut**. El código ARM64 del juego corre directo en la
 CPU y este proyecto reimplementa el SDK de la consola y la API gráfica NVN sobre Vulkan.
 
-- **Necesitas tu propia copia del juego**, versión 1.0.9, con el ExeFS y la RomFS ya extraídos en tu consola, como
+- **Necesitas tu propia copia del juego**, versión 1.0.13 o 1.0.9, con el ExeFS y la RomFS ya extraídos en tu consola, como
   carpetas normales. Salen de tu propia copia: si tu consola tiene firmware modificado, sus herramientas homebrew los
   extraen. La app solo lee esas carpetas y te dice qué falta si algo no está. Este repositorio no tiene código ni
   archivos del juego.
-- Descarga la APK de [Releases](https://github.com/IamWilmar/disco-recomp/releases/latest) e instálala. Copia esas carpetas al
+- Descarga la APK de [Releases](https://github.com/maciusk8/disco-recomp/releases/latest) e instálala. Copia esas carpetas al
   dispositivo, abre la app, dale el permiso de archivos, elige la carpeta y pulsa *Iniciar juego*.
-  Las partidas y la caché de shaders se guardan en esa misma carpeta.
+  Las partidas y la caché de shaders se guardan en esa misma carpeta. (Al arrancar puede aparecer una pantalla negra
+  durante 1–2 minutos; espera un poco y cargará con normalidad.)
 - Hecho exclusivamente para la Retroid Pocket 5 y la Retroid Pocket Flip 2 (Snapdragon 865, Adreno 650): todo está
   ajustado a ese chip y a sus límites (30 fps fijos con presupuesto de 33 ms por frame, ~2,7 GB de memoria libre, núcleos
   grandes para el juego). Probado en la Flip 2.

@@ -29,7 +29,7 @@ final class DumpScanner {
     }
 
     static final class Result {
-        String exefs, romfs;
+        String exefs, exefsVersion, romfs;
         final TreeMap<Integer, String> dlc = new TreeMap<>();  // índice del DLC -> su RomFS
         String exefsProblem, romfsProblem;  // por qué no vale lo que se encontró (null: no había nada)
         int unknownDlc;  // RomFS de DLC sin su id de título en el nombre de ninguna carpeta
@@ -98,17 +98,19 @@ final class DumpScanner {
         if (aci < 0 || aci + 0x18 > npdm.length || !magic(npdm, aci, "ACI0")) return;
         StringBuilder build = new StringBuilder();
         for (int k = 0x40; k < 0x54; k++) build.append(String.format("%02x", nso[k] & 0xff));
+        String matchedVersion = Game.versionForBuild(build.toString());
         if (le(npdm, aci + 0x10, 8) != Game.APP_ID) {
             if (result.exefsProblem == null)
                 result.exefsProblem = tr("El ExeFS de \"" + dir.getName() + "\" es de otro juego.",
                         "The ExeFS in \"" + dir.getName() + "\" belongs to a different game.");
-        } else if (!build.toString().equals(Game.BUILD_ID)) {
-            result.exefsProblem = tr("El ExeFS es de otra versión del juego: este port necesita la " + Game.VERSION
-                    + ". Vuelve a extraerlo con la actualización " + Game.VERSION + " instalada.",
-                    "The ExeFS is from a different game version: this port needs " + Game.VERSION
-                    + ". Extract it again with update " + Game.VERSION + " installed.");
+        } else if (matchedVersion == null) {
+            result.exefsProblem = tr("El ExeFS es de otra versión del juego: este port necesita la "
+                    + Game.SUPPORTED_VERSIONS + ". Vuelve a extraerlo con una actualización compatible instalada.",
+                    "The ExeFS is from a different game version: this port needs " + Game.SUPPORTED_VERSIONS
+                    + ". Extract it again with a supported update installed.");
         } else {
             result.exefs = dir.getPath();
+            result.exefsVersion = matchedVersion;
             result.exefsProblem = null;
         }
     }

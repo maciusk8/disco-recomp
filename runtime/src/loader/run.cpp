@@ -93,14 +93,28 @@ uint32_t branch_to(const void* from, const void* to, uint32_t opcode) {
 void game_patches(Module& m) {
     auto* text = reinterpret_cast<uint32_t*>(m.base + m.seg_off[0]);
     auto* area = reinterpret_cast<uint32_t*>(m.patch_area + Module::kPatchAreaSize - Module::kProbeAreaSize - 4096);
-    // Disco Elysium 1.0.9, blit de vídeo (main+0xf44150): el material de conversión YUV de su tabla estática sale nulo y
-    // Material::SetTexture("_SecondTex") cae en 0x38. Sin material, el blit dice que falló (el llamador ya lo trata: el
-    // vídeo corre sin verse y la escena sigue cuando acaba). Con el runtime de hoy el material (Hidden/VideoDecode) sí se
-    // crea (leído en vivo: la tabla de main+0x4d5a280 tiene material en sus pases) y el vídeo del título se ve; esto queda
-    // como red por si algún vídeo llega antes de que exista.
-    constexpr size_t kSite = 0xf4418c / 4, kEpilogue = 0xf441d4 / 4;
-    if (m.seg_size[0] > 0xf441d8 && text[kSite] == 0xF940041A && text[kSite + 1] == 0x12800008 &&
-        text[kEpilogue] == 0xA9457BFD) {
+    struct GamePatchSites {
+        const char* version;
+        size_t video_site;
+        size_t video_epilogue;
+        uint32_t flag_stores[3];
+        uint32_t flag_imm12;
+        uint32_t wait_checks[2];
+    };
+    static constexpr GamePatchSites kVersions[] = {
+        {"1.0.13", 0xf5248c, 0xf524d4, {0x6dda48, 0x6ddc70, 0x6e32d4}, 0x60, {0x6dfd0c, 0x6dfdac}},
+        {"1.0.9", 0xf4418c, 0xf441d4, {0x6cf748, 0x6cf970, 0x6d4fd4}, 0x7a0, {0x6d1a0c, 0x6d1aac}},
+    };
+    // Disco Elysium 1.0.9 / 1.0.13, blit de vídeo (main+0xf44150 / main+0xf52450): el material de conversión YUV de su
+    // tabla estática sale nulo y Material::SetTexture("_SecondTex") cae en 0x38. Sin material, el blit dice que falló
+    // (el llamador ya lo trata: el vídeo corre sin verse y la escena sigue cuando acaba). Con el runtime de hoy el
+    // material (Hidden/VideoDecode) sí se crea y el vídeo del título se ve; esto queda como red por si algún vídeo llega
+    // antes de que exista.
+    for (const auto& v : kVersions) {
+        const size_t kSite = v.video_site / 4, kEpilogue = v.video_epilogue / 4;
+        if (m.seg_size[0] <= v.video_epilogue + 4 || text[kSite] != 0xF940041A || text[kSite + 1] != 0x12800008 ||
+            text[kEpilogue] != 0xA9457BFD)
+            continue;
         uint32_t* s = area;
         // DEPURACIÓN: <datos>/sin_blit_video: el blit de vídeo siempre falla (el vídeo no se dibuja).
         const char* data = getenv("NIER_DATA");
@@ -112,21 +126,36 @@ void game_patches(Module& m) {
         s[4] = 0x2A1F03E0;                                  // falla: mov w0, wzr
         s[5] = branch_to(&s[5], &text[kEpilogue], 0x14000000);  // b al epílogo (devuelve false)
         text[kSite] = branch_to(&text[kSite], s, 0x14000000);
-        printf("[parche] blit de vídeo sin material: sale con false (main+0xf4418c)\n");
+        printf("[parche] blit de vídeo sin material (%s): sale con false (main+%#zx)\n", v.version, v.video_site);
+        break;
     }
-    // Disco Elysium 1.0.9, aviso perdido en el semáforo ligero con tope de la subida asíncrona (contador en
-    // main+0x4faf7a0, tope en +0x10, semáforo del SO en +8). Quien avisa hace "marca = 1" con un str normal y lee el
-    // contador con un ldr normal para salir si ya está en el tope; ARMv8 deja que esa lectura vaya antes que la escritura
-    // (el Kryo de la Flip lo hace a menudo; el A57 de la Switch casi nunca). Si el hilo principal acaba de gastar el
-    // permiso viejo y aún no ve la marca, vuelve a dormir y nadie le avisa: el arranque se quedaba en negro (~1 de cada 2).
-    // Entre la escritura y la lectura va un dmb ish.
-    static const uint32_t kFlagStores[] = {0x6cf748 / 4, 0x6cf970 / 4, 0x6d4fd4 / 4};
+    // Disco Elysium 1.0.9 / 1.0.13, aviso perdido en el semáforo ligero con tope de la subida asíncrona (contador en
+    // main+0x4faf7a0 / main+0x5163060, tope en +0x10, semáforo del SO en +8). Quien avisa hace "marca = 1" con un str
+    // normal y lee el contador con un ldr normal para salir si ya está en el tope; ARMv8 deja que esa lectura vaya antes
+    // que la escritura (el Kryo de la Flip lo hace a menudo; el A57 de la Switch casi nunca). Si el hilo principal acaba
+    // de gastar el permiso viejo y aún no ve la marca, vuelve a dormir y nadie le avisa: el arranque se quedaba en negro
+    // (~1 de cada 2). Entre la escritura y la lectura va un dmb ish.
+    const GamePatchSites* matched = nullptr;
+    for (const auto& v : kVersions) {
+        const uint32_t site = v.flag_stores[0] / 4;
+        if (m.seg_size[0] > site * 4 + 16 && text[site] == 0xB9000109 /* str w9, [x8] */ &&
+            (text[site + 2] & 0xFFC003FF) == 0x91000000 + (text[site + 2] & 0x1F) * 0x21 /* add xN, xN, #imm */ &&
+            ((text[site + 2] >> 10) & 0xFFF) == v.flag_imm12) {
+            matched = &v;
+            break;
+        }
+    }
+    if (!matched) {
+        printf("[parche] semáforo de la subida asíncrona: no es ninguna versión conocida de Disco Elysium, sin tocar\n");
+        return;
+    }
     uint32_t* stub = area + 8;
-    for (uint32_t site : kFlagStores) {
+    for (uint32_t addr : matched->flag_stores) {
+        const uint32_t site = addr / 4;
         if (m.seg_size[0] <= site * 4 + 16 || text[site] != 0xB9000109 /* str w9, [x8] */ ||
             (text[site + 2] & 0xFFC003FF) != 0x91000000 + (text[site + 2] & 0x1F) * 0x21 /* add xN, xN, #imm */ ||
-            ((text[site + 2] >> 10) & 0xFFF) != 0x7a0) {
-            printf("[parche] semáforo de la subida asíncrona: main+%#x no es el esperado, sin tocar\n", site * 4);
+            ((text[site + 2] >> 10) & 0xFFF) != matched->flag_imm12) {
+            printf("[parche] semáforo de la subida asíncrona: main+%#x no es el esperado, sin tocar\n", addr);
             continue;
         }
         stub[0] = 0xB9000109;  // str w9, [x8]
@@ -135,14 +164,14 @@ void game_patches(Module& m) {
         text[site] = branch_to(&text[site], stub, 0x14000000);
         stub += 4;
     }
-    // Y del lado del que espera (main+0x6d196c): tras restar del contador (ldaxr/stxr) lee la marca con ldar, que sí
-    // puede adelantarse al stxr. Con barrera solo en un lado, los dos pueden leer el valor viejo (store buffering):
-    // el que avisa ve el contador lleno y no avisa, y el que espera no ve la marca y se duerme.
-    static const uint32_t kWaitChecks[] = {0x6d1a0c / 4, 0x6d1aac / 4};
-    for (uint32_t site : kWaitChecks) {
+    // Y del lado del que espera (main+0x6d196c / main+0x6dfc6c): tras restar del contador (ldaxr/stxr) lee la marca con
+    // ldar, que sí puede adelantarse al stxr. Con barrera solo en un lado, los dos pueden leer el valor viejo (store
+    // buffering): el que avisa ve el contador lleno y no avisa, y el que espera no ve la marca y se duerme.
+    for (uint32_t addr : matched->wait_checks) {
+        const uint32_t site = addr / 4;
         if (m.seg_size[0] <= site * 4 + 8 || text[site] != 0x7100011F /* cmp w8, #0 */ ||
             (text[site - 1] & 0xFF000000) != 0x35000000 /* cbnz (reintento del stxr) */) {
-            printf("[parche] semáforo de la subida asíncrona: main+%#x no es el esperado, sin tocar\n", site * 4);
+            printf("[parche] semáforo de la subida asíncrona: main+%#x no es el esperado, sin tocar\n", addr);
             continue;
         }
         stub[0] = 0xD5033BBF;  // dmb ish
@@ -151,8 +180,10 @@ void game_patches(Module& m) {
         text[site] = branch_to(&text[site], stub, 0x14000000);
         stub += 4;
     }
-    printf("[parche] semáforo de la subida asíncrona: dmb tras las marcas (main+0x6cf748, 0x6cf970, 0x6d4fd4) y antes de "
-           "mirarlas (0x6d1a0c, 0x6d1aac)\n");
+    printf("[parche] semáforo de la subida asíncrona (%s): dmb tras las marcas (main+%#x, %#x, %#x) y antes de mirarlas "
+           "(%#x, %#x)\n",
+           matched->version, matched->flag_stores[0], matched->flag_stores[1], matched->flag_stores[2],
+           matched->wait_checks[0], matched->wait_checks[1]);
 }
 
 // nn::ro::LoadModule: los NRO de la RomFS (AmplifyTextureNative en Disco Elysium). Sus imports van primero a main

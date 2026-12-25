@@ -120,10 +120,11 @@ public final class SetupActivity extends Activity {
     private void showBrowser(File dir) {
         browsing = dir;
         clear(tr("Elige la carpeta de tu juego", "Choose your game folder"));
-        text(tr("La carpeta donde copiaste el ExeFS y la RomFS de tu copia del juego (versión " + Game.VERSION
+        text(tr("La carpeta donde copiaste el ExeFS y la RomFS de tu copia del juego (versión " + Game.SUPPORTED_VERSIONS
                         + "), ya extraídos de tu consola" + (Game.DLC_MARKER != null ? ", y los DLC si los tienes" : "")
                         + ". Ahí se guardarán también tus partidas.",
-                "The folder where you copied the ExeFS and RomFS of your own copy of the game (version " + Game.VERSION
+                "The folder where you copied the ExeFS and RomFS of your own copy of the game (version "
+                        + Game.SUPPORTED_VERSIONS
                         + "), already extracted on your console" + (Game.DLC_MARKER != null ? ", plus any DLC you own" : "")
                         + ". Your saves will be stored there too."));
         final List<File> targets = new ArrayList<>();
@@ -189,7 +190,8 @@ public final class SetupActivity extends Activity {
         browsing = null;
         clear(Game.NAME);
         text(dir.getPath());
-        if (r.exefs != null) text(tr("✓  Juego, versión ", "✓  Game, version ") + Game.VERSION);
+        if (r.exefs != null)
+            text(tr("✓  Juego, versión ", "✓  Game, version ") + (r.exefsVersion != null ? r.exefsVersion : Game.VERSION));
         else text("✗  " + (r.exefsProblem != null ? r.exefsProblem
                 : tr("No encuentro el ExeFS del juego (la carpeta con main y main.npdm).",
                      "Game ExeFS not found (the folder that contains main and main.npdm).")));
