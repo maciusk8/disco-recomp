@@ -6,7 +6,7 @@
 
 This is a fork of the native Android port of the Nintendo Switch version of **Disco Elysium – The Final Cut** for the **Retroid Pocket 5** and **Retroid Pocket Flip 2** (Snapdragon 865 / Adreno 650). The original upstream port was capped to game version **1.0.9**, which is virtually impossible to find anywhere anymore, so this fork updates the version check and ARM64 runtime patches to support **1.0.13** (while keeping compatibility with **1.0.9**). The game's own ARM64 code runs directly on the device's CPU, while this project reimplements the parts of the console it talks to.
 
-> **Heads up on startup (black screen):** When starting the game, it may look like it didn't launch because you'll see a **black screen** at first. Just wait **1–2 minutes** and everything loads and runs fine.
+> **Heads up on startup (black screen):** When starting the game, it may look like it didn't launch because you'll see a **black screen** at first. Just wait **1–2 minutes** and everything loads and runs fine might change it later.
 
 > **Free, unofficial fan project.** Not affiliated with, endorsed or sponsored by the console maker or
 > ZA/UM. All trademarks belong to their owners. This repository contains **no game code and no game assets**. To use
